@@ -1,10 +1,13 @@
 export type UserRole = 'admin' | 'tutor';
 export type EmploymentType = 'contract' | 'intern'; // Pembeda Tutor Kontrak vs Magang
+export type Gender = 'male' | 'female'; // Jenis Kelamin (Auto Mr. / Ms.)
 
 export interface User {
   id: string;
   username: string;
-  name: string;
+  name: string;       // Nama Panggilan / Nama Tampilan
+  fullName?: string;  // Nama Lengkap Resmi
+  gender?: Gender;    // 'male' -> Mr. | 'female' -> Ms.
   role: UserRole;
   employmentType?: EmploymentType; // Default 'contract'
   password?: string;

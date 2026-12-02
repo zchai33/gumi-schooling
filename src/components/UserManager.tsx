@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useApp } from '@/context/AppContext';
-import { User, EmploymentType } from '@/types';
+import { useApp, formatTutorDisplayName } from '@/context/AppContext';
+import { User, EmploymentType, Gender } from '@/types';
 
 export default function UserManager() {
   const { currentUser, users, addUser, updateUser, deleteUser } = useApp();
@@ -19,6 +19,8 @@ export default function UserManager() {
   const [addForm, setAddForm] = useState({
     username: '',
     name: '',
+    fullName: '',
+    gender: '' as Gender | '',
     role: 'tutor' as 'admin' | 'tutor',
     employmentType: 'contract' as EmploymentType,
     password: '',
@@ -32,6 +34,8 @@ export default function UserManager() {
   const [editForm, setEditForm] = useState({
     username: '',
     name: '',
+    fullName: '',
+    gender: '' as Gender | '',
     role: 'tutor' as 'admin' | 'tutor',
     employmentType: 'contract' as EmploymentType,
     password: '',
@@ -61,11 +65,15 @@ export default function UserManager() {
   // Filter daftar pengguna
   const filteredUsers = users.filter((u: User) => {
     const matchRole = roleFilter === 'all' || u.role === roleFilter;
+    const formattedName = formatTutorDisplayName(u.name, u.gender).toLowerCase();
+    const q = searchTerm.toLowerCase().trim();
     const matchSearch =
-      searchTerm.trim() === '' ||
-      u.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      u.username.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (u.institution && u.institution.toLowerCase().includes(searchTerm.toLowerCase()));
+      q === '' ||
+      u.name.toLowerCase().includes(q) ||
+      formattedName.includes(q) ||
+      (u.fullName && u.fullName.toLowerCase().includes(q)) ||
+      u.username.toLowerCase().includes(q) ||
+      (u.institution && u.institution.toLowerCase().includes(q));
     return matchRole && matchSearch;
   });
 
@@ -73,6 +81,8 @@ export default function UserManager() {
     setAddForm({
       username: '',
       name: '',
+      fullName: '',
+      gender: '',
       role: 'tutor',
       employmentType: 'contract',
       password: '',
@@ -86,7 +96,12 @@ export default function UserManager() {
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!addForm.username.trim() || !addForm.password.trim() || !addForm.name.trim()) {
-      alert('Nama, Username, dan Password wajib diisi!');
+      alert('Nama Panggilan, Username, dan Password wajib diisi!');
+      return;
+    }
+
+    if (addForm.role === 'tutor' && !addForm.gender) {
+      alert('Harap pilih Jenis Kelamin tutor agar awalan Mr. / Ms. dapat terisi otomatis!');
       return;
     }
 
@@ -101,6 +116,8 @@ export default function UserManager() {
     await addUser({
       username: addForm.username.trim(),
       name: addForm.name.trim(),
+      fullName: addForm.fullName.trim(),
+      gender: addForm.gender ? (addForm.gender as Gender) : undefined,
       role: addForm.role,
       employmentType: addForm.role === 'admin' ? 'contract' : addForm.employmentType,
       password: addForm.password.trim(),
@@ -118,6 +135,8 @@ export default function UserManager() {
     setEditForm({
       username: u.username,
       name: u.name,
+      fullName: u.fullName || '',
+      gender: u.gender || '',
       role: u.role,
       employmentType: u.employmentType || 'contract',
       password: u.password || '',
@@ -133,7 +152,7 @@ export default function UserManager() {
     if (!editingUser) return;
 
     if (!editForm.username.trim() || !editForm.password.trim() || !editForm.name.trim()) {
-      alert('Nama, Username, dan Password tidak boleh dikosongkan!');
+      alert('Nama Panggilan, Username, dan Password tidak boleh dikosongkan!');
       return;
     }
 
@@ -148,6 +167,8 @@ export default function UserManager() {
     await updateUser(editingUser.id, {
       username: editForm.username.trim(),
       name: editForm.name.trim(),
+      fullName: editForm.fullName.trim(),
+      gender: editForm.gender ? (editForm.gender as Gender) : undefined,
       role: editForm.role,
       employmentType: editForm.role === 'admin' ? 'contract' : editForm.employmentType,
       password: editForm.password.trim(),
@@ -178,7 +199,7 @@ export default function UserManager() {
         <div>
           <h2 className="text-xl font-bold text-slate-800">Kelola Akun Pengguna</h2>
           <p className="text-xs text-slate-500 mt-1">
-            Atur kredensial akun Tutor &amp; Admin serta tentukan skema gaji (Kontrak / Magang 3 Bulan).
+            Atur profil lengkap, jenis kelamin (auto Mr./Ms.), kredensial akun Tutor &amp; Admin, serta skema gaji.
           </p>
         </div>
 
@@ -234,10 +255,10 @@ export default function UserManager() {
       {/* Tabel Akun */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left border-collapse min-w-[760px]">
+          <table className="w-full text-xs text-left border-collapse min-w-[820px]">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[10px] tracking-wider">
-                <th className="py-3.5 px-4">Nama &amp; Username</th>
+                <th className="py-3.5 px-4">Nama Tampilan &amp; Nama Lengkap</th>
                 <th className="py-3.5 px-4">Role Akses</th>
                 <th className="py-3.5 px-4">Status Kepegawaian</th>
                 <th className="py-3.5 px-4">Password Terdaftar</th>
@@ -249,19 +270,36 @@ export default function UserManager() {
             <tbody className="divide-y divide-slate-100">
               {filteredUsers.map((u: User) => {
                 const isPasswordShown = !!visiblePasswords[u.id];
+                const displayName = formatTutorDisplayName(u.name, u.gender);
 
                 return (
                   <tr key={u.id} className="hover:bg-slate-50/80 transition-colors">
                     <td className="py-3 px-4">
-                      <div className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
-                        {u.name}
+                      <div className="font-bold text-slate-900 text-sm flex items-center gap-1.5 flex-wrap">
+                        <span>{displayName}</span>
+                        {u.gender && (
+                          <span
+                            className={`text-[9px] px-1.5 py-0.5 rounded font-bold ${
+                              u.gender === 'male'
+                                ? 'bg-sky-50 text-sky-700 border border-sky-200'
+                                : 'bg-pink-50 text-pink-700 border border-pink-200'
+                            }`}
+                          >
+                            {u.gender === 'male' ? '♂ Laki-laki' : '♀ Perempuan'}
+                          </span>
+                        )}
                         {u.id === currentUser.id && (
                           <span className="text-[10px] bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded font-semibold">
                             Anda
                           </span>
                         )}
                       </div>
-                      <div className="text-slate-400 text-xs">@{u.username}</div>
+                      {u.fullName && (
+                        <div className="text-slate-600 text-[11px] font-medium mt-0.5">
+                          {u.fullName}
+                        </div>
+                      )}
+                      <div className="text-slate-400 text-[11px]">@{u.username}</div>
                     </td>
 
                     <td className="py-3 px-4">
@@ -366,24 +404,69 @@ export default function UserManager() {
             </div>
 
             <form onSubmit={handleCreateUser} className="space-y-3">
+              {/* NAMA LENGKAP */}
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Nama Lengkap</label>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Nama Lengkap Resmi <span className="text-slate-400 font-normal">(untuk Slip Gaji)</span>
+                </label>
                 <input
                   type="text"
-                  placeholder="Misal: Made Rai"
-                  value={addForm.name}
-                  onChange={(e) => setAddForm({ ...addForm, name: e.target.value })}
+                  placeholder="Misal: I Made Ricky Pratama"
+                  value={addForm.fullName}
+                  onChange={(e) => setAddForm({ ...addForm, fullName: e.target.value })}
                   className="w-full px-3 py-2 text-xs border rounded-xl outline-none focus:ring-2 focus:ring-amber-500"
-                  required
                 />
               </div>
+
+              {/* NAMA PANGGILAN + JENIS KELAMIN */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    Nama Panggilan <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Misal: Ricky"
+                    value={addForm.name}
+                    onChange={(e) => setAddForm({ ...addForm, name: e.target.value })}
+                    className="w-full px-3 py-2 text-xs border rounded-xl outline-none focus:ring-2 focus:ring-amber-500"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    Jenis Kelamin {addForm.role === 'tutor' && <span className="text-rose-500">*</span>}
+                  </label>
+                  <select
+                    value={addForm.gender}
+                    onChange={(e) => setAddForm({ ...addForm, gender: e.target.value as Gender | '' })}
+                    className="w-full px-3 py-2 text-xs border rounded-xl outline-none focus:ring-2 focus:ring-amber-500 bg-white"
+                    required={addForm.role === 'tutor'}
+                  >
+                    <option value="">-- Pilih --</option>
+                    <option value="male">Laki-laki (Mr.)</option>
+                    <option value="female">Perempuan (Ms.)</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* LIVE PREVIEW SAPAAN OTOMATIS */}
+              {addForm.name.trim() && (
+                <div className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between text-xs">
+                  <span className="text-slate-500">Preview Nama Tampilan:</span>
+                  <span className="font-bold text-amber-700">
+                    {formatTutorDisplayName(addForm.name, addForm.gender ? (addForm.gender as Gender) : undefined)}
+                  </span>
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Username Login</label>
                   <input
                     type="text"
-                    placeholder="maderai"
+                    placeholder="ricky00"
                     value={addForm.username}
                     onChange={(e) => setAddForm({ ...addForm, username: e.target.value })}
                     className="w-full px-3 py-2 text-xs border rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-mono"
@@ -499,7 +582,9 @@ export default function UserManager() {
                 <span className="text-[10px] font-bold uppercase tracking-wider text-amber-600">
                   Update Kredensial &amp; Profil
                 </span>
-                <h3 className="font-bold text-slate-800 text-base">{editingUser.name}</h3>
+                <h3 className="font-bold text-slate-800 text-base">
+                  {formatTutorDisplayName(editingUser.name, editingUser.gender)}
+                </h3>
               </div>
               <button onClick={() => setEditingUser(null)} className="text-slate-400 hover:text-slate-600 text-lg">
                 ✕
@@ -507,16 +592,58 @@ export default function UserManager() {
             </div>
 
             <form onSubmit={handleSaveEditUser} className="space-y-3">
+              {/* NAMA LENGKAP */}
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Nama Tampilan</label>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Nama Lengkap Resmi <span className="text-slate-400 font-normal">(untuk Slip Gaji)</span>
+                </label>
                 <input
                   type="text"
-                  value={editForm.name}
-                  onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                  placeholder="Misal: I Made Ricky Pratama"
+                  value={editForm.fullName}
+                  onChange={(e) => setEditForm({ ...editForm, fullName: e.target.value })}
                   className="w-full px-3 py-2 text-xs border rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-medium"
-                  required
                 />
               </div>
+
+              {/* NAMA PANGGILAN + JENIS KELAMIN */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    Nama Panggilan <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={editForm.name}
+                    onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                    className="w-full px-3 py-2 text-xs border rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-medium"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Jenis Kelamin</label>
+                  <select
+                    value={editForm.gender}
+                    onChange={(e) => setEditForm({ ...editForm, gender: e.target.value as Gender | '' })}
+                    className="w-full px-3 py-2 text-xs border rounded-xl outline-none focus:ring-2 focus:ring-amber-500 bg-white font-medium"
+                  >
+                    <option value="">-- Pilih --</option>
+                    <option value="male">Laki-laki (Mr.)</option>
+                    <option value="female">Perempuan (Ms.)</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* LIVE PREVIEW SAPAAN OTOMATIS */}
+              {editForm.name.trim() && (
+                <div className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between text-xs">
+                  <span className="text-slate-500">Preview Nama Tampilan:</span>
+                  <span className="font-bold text-amber-700">
+                    {formatTutorDisplayName(editForm.name, editForm.gender ? (editForm.gender as Gender) : undefined)}
+                  </span>
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-3">
                 <div>

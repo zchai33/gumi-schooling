@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
-import { useApp } from '@/context/AppContext';
+import { useApp, formatTutorDisplayName } from '@/context/AppContext';
 import { User, FeeStructure } from '@/types';
 
 export default function PayslipView() {
@@ -56,8 +56,8 @@ export default function PayslipView() {
     const adj = getAdjustmentForTutor ? getAdjustmentForTutor(tutorId, selectedMonth) : null;
 
     /*
-     * FITUR BONUS VIDEO: Dinonaktifkan sementara sesuai penyesuaian SOP Gumi
-     */
+    - FITUR BONUS VIDEO: Dinonaktifkan sementara sesuai penyesuaian SOP Gumi
+    */
     const totalVideoCount = 0;
     const videoTotal = 0;
 
@@ -106,7 +106,8 @@ export default function PayslipView() {
       const calc = calculateTutorPayroll(t.id);
       return {
         id: t.id,
-        name: t.name,
+        name: formatTutorDisplayName(t.name, t.gender),
+        fullName: t.fullName || '',
         employmentType: calc.employmentType,
         sessionCount: calc.sessionCount,
         takeHomePay: calc.takeHomePay,
@@ -146,7 +147,7 @@ export default function PayslipView() {
               <option value="all">👥 Semua Tutor (Tabel Ringkasan)</option>
               {tutors.map((t) => (
                 <option key={t.id} value={t.id}>
-                  👤 {t.name} ({t.employmentType === 'intern' ? 'Magang' : 'Kontrak'})
+                  👤 {formatTutorDisplayName(t.name, t.gender)} ({t.employmentType === 'intern' ? 'Magang' : 'Kontrak'})
                 </option>
               ))}
             </select>
@@ -208,10 +209,17 @@ export default function PayslipView() {
                     >
                       <td className="py-3.5 px-4 text-center font-medium text-slate-400">{index + 1}</td>
                       <td className="py-3.5 px-4 font-bold text-slate-800">
-                        {item.name}
-                        <span className="ml-2 text-[10px] text-amber-600 font-normal print:hidden">
-                          (Lihat Detail ↗)
-                        </span>
+                        <div>
+                          {item.name}
+                          <span className="ml-2 text-[10px] text-amber-600 font-normal print:hidden">
+                            (Lihat Detail ↗)
+                          </span>
+                        </div>
+                        {item.fullName && (
+                          <div className="text-[11px] text-slate-500 font-normal mt-0.5">
+                            {item.fullName}
+                          </div>
+                        )}
                       </td>
                       <td className="py-3.5 px-4 text-center">
                         {item.employmentType === 'intern' ? (
@@ -245,7 +253,7 @@ export default function PayslipView() {
           </div>
 
           <div className="text-[11px] text-slate-400 text-center print:hidden">
-            * Klik nama tutor untuk membuka rincian slip gaji satuan.
+            Klik nama tutor untuk membuka rincian slip gaji satuan.
           </div>
         </div>
       </div>
@@ -261,6 +269,8 @@ export default function PayslipView() {
   if (!activeTutor) {
     return <div className="p-6 text-slate-400">Data tutor tidak ditemukan.</div>;
   }
+
+  const formattedActiveTutorName = formatTutorDisplayName(activeTutor.name, activeTutor.gender);
 
   // Menentukan wadah tarif mengajar & LDR sesuai status tutor yang sedang aktif
   const tutorRates: FeeStructure =
@@ -318,8 +328,8 @@ export default function PayslipView() {
   const adj = getAdjustmentForTutor ? getAdjustmentForTutor(activeTutor.id, selectedMonth) : null;
 
   /*
-   * FITUR BONUS VIDEO: Dinonaktifkan sementara sesuai SOP baru
-   */
+  - FITUR BONUS VIDEO: Dinonaktifkan sementara sesuai SOP baru
+  */
   const totalVideoCount = 0;
   const videoTotal = 0;
 
@@ -374,7 +384,7 @@ export default function PayslipView() {
               <option value="all">👥 Semua Tutor (Tabel Ringkasan)</option>
               {tutors.map((t) => (
                 <option key={t.id} value={t.id}>
-                  👤 {t.name} ({t.employmentType === 'intern' ? 'Magang' : 'Kontrak'})
+                  👤 {formatTutorDisplayName(t.name, t.gender)} ({t.employmentType === 'intern' ? 'Magang' : 'Kontrak'})
                 </option>
               ))}
             </select>
@@ -411,13 +421,18 @@ export default function PayslipView() {
         </div>
 
         {/* Info Tutor & Status Kepegawaian */}
-        <div className="grid grid-cols-2 gap-4 p-4 bg-slate-50 rounded-2xl border border-slate-200 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-slate-50 rounded-2xl border border-slate-200 text-xs">
           <div>
             <span className="text-slate-400 block text-[10px] uppercase font-semibold">Nama Tutor:</span>
-            <strong className="text-slate-800 text-sm">{activeTutor.name}</strong>
+            <strong className="text-slate-800 text-sm block">{formattedActiveTutorName}</strong>
+            {activeTutor.fullName && (
+              <span className="text-slate-600 text-xs block mt-0.5">
+                Nama Lengkap: <strong className="font-semibold text-slate-700">{activeTutor.fullName}</strong>
+              </span>
+            )}
           </div>
           <div>
-            <span className="text-slate-400 block text-[10px] uppercase font-semibold">Status Kepegawaian:</span>
+            <span className="text-slate-400 block text-[10px] uppercase font-semibold mb-1">Status Kepegawaian:</span>
             {activeTutor.employmentType === 'intern' ? (
               <span className="inline-flex items-center gap-1 font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-md border border-amber-300">
                 🌱 Tutor Magang (Probation 3 Bln)

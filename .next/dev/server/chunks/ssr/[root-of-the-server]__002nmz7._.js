@@ -47,6 +47,8 @@ module.exports = mod;
 __turbopack_context__.s([
     "AppProvider",
     ()=>AppProvider,
+    "formatTutorDisplayName",
+    ()=>formatTutorDisplayName,
     "isValidYouTubeUrl",
     ()=>isValidYouTubeUrl,
     "useApp",
@@ -79,6 +81,15 @@ async function verifyPassword(plainInput, storedPassword) {
     const inputHash = await hashPassword(plainInput);
     return inputHash === storedPassword;
 }
+const formatTutorDisplayName = (name, gender)=>{
+    const cleanName = (name || '').trim();
+    if (!cleanName) return '';
+    // Bersihkan awalan Mr. / Ms. lama jika sudah pernah tertulis manual agar tidak ganda
+    const baseName = cleanName.replace(/^(mr\.|ms\.|mrs\.|miss)\s+/i, '').trim();
+    if (gender === 'male') return `Mr. ${baseName}`;
+    if (gender === 'female') return `Ms. ${baseName}`;
+    return cleanName;
+};
 const isValidYouTubeUrl = (url)=>{
     if (!url || !url.trim()) return false;
     const pattern = /^(https?:\/\/)?(www\.)?(youtube\.com|youtu\.be)\/.+$/i;
@@ -144,6 +155,7 @@ const defaultUsers = [
         id: 'usr-admin',
         username: 'admin',
         name: 'Admin Gumi',
+        fullName: 'Administrator Gumi Schooling',
         role: 'admin',
         employmentType: 'contract',
         password: 'admin',
@@ -154,7 +166,9 @@ const defaultUsers = [
     {
         id: 'usr-dewi',
         username: 'dewi',
-        name: 'Dewi Ayu',
+        name: 'Dewi',
+        fullName: 'Ni Putu Dewi Ayu',
+        gender: 'female',
         role: 'tutor',
         employmentType: 'contract',
         password: 'tutor',
@@ -174,6 +188,18 @@ const AppProvider = ({ children })=>{
     const [activeTab, setActiveTab] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])('dashboard');
     const currentYearMonth = new Date().toISOString().substring(0, 7);
     const [selectedMonth, setSelectedMonth] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(currentYearMonth);
+    // Helper untuk mengambil nama tutor berawalan Mr. / Ms. berdasarkan tutorId
+    const getFormattedTutorName = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useCallback"])((tutorId, fallbackName)=>{
+        if (tutorId) {
+            const found = users.find((u)=>u.id === tutorId);
+            if (found) {
+                return formatTutorDisplayName(found.name, found.gender);
+            }
+        }
+        return fallbackName || '-';
+    }, [
+        users
+    ]);
     // Status Kunci Jurnal Global
     const [isJournalLocked, setIsJournalLocked] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(()=>{
         if ("TURBOPACK compile-time falsy", 0) //TURBOPACK unreachable
@@ -237,6 +263,8 @@ const AppProvider = ({ children })=>{
                         id: u.id,
                         username: u.username,
                         name: u.name,
+                        fullName: u.full_name || '',
+                        gender: u.gender || undefined,
                         role: u.role,
                         employmentType: u.employment_type || 'contract',
                         password: u.password,
@@ -464,9 +492,14 @@ const AppProvider = ({ children })=>{
     const addUser = async (userData)=>{
         const rawPass = userData.password || 'gumi123';
         const securedPassword = rawPass.startsWith(HASH_PREFIX) ? rawPass : await hashPassword(rawPass);
+        // Bersihkan nama panggilan dari awalan Mr./Ms. manual agar tidak dobel saat diformat
+        const cleanNickname = userData.name.trim().replace(/^(mr\.|ms\.|mrs\.|miss)\s+/i, '');
         const newUser = {
             ...userData,
             id: `usr-${Date.now()}`,
+            name: cleanNickname,
+            fullName: (userData.fullName || '').trim(),
+            gender: userData.gender,
             employmentType: userData.employmentType || 'contract',
             password: securedPassword,
             status: 'active'
@@ -480,6 +513,8 @@ const AppProvider = ({ children })=>{
                 id: newUser.id,
                 username: newUser.username,
                 name: newUser.name,
+                full_name: newUser.fullName || null,
+                gender: newUser.gender || null,
                 role: newUser.role,
                 employment_type: newUser.employmentType,
                 password: newUser.password,
@@ -496,6 +531,12 @@ const AppProvider = ({ children })=>{
         const payload = {
             ...updatedData
         };
+        if (payload.name !== undefined) {
+            payload.name = payload.name.trim().replace(/^(mr\.|ms\.|mrs\.|miss)\s+/i, '');
+        }
+        if (payload.fullName !== undefined) {
+            payload.fullName = payload.fullName.trim();
+        }
         if (payload.password && !payload.password.startsWith(HASH_PREFIX)) {
             payload.password = await hashPassword(payload.password);
         }
@@ -515,6 +556,13 @@ const AppProvider = ({ children })=>{
         if (payload.employmentType !== undefined) {
             supabasePayload.employment_type = payload.employmentType;
             delete supabasePayload.employmentType;
+        }
+        if (payload.fullName !== undefined) {
+            supabasePayload.full_name = payload.fullName || null;
+            delete supabasePayload.fullName;
+        }
+        if (payload.gender !== undefined) {
+            supabasePayload.gender = payload.gender || null;
         }
         await __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$supabase$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["supabase"].from('users').update(supabasePayload).eq('id', id);
         logActivity('UPDATE_PAYROLL', `Memperbarui data profil/kredensial akun: ID ${id}`);
@@ -625,13 +673,14 @@ const AppProvider = ({ children })=>{
         const determinedLdrZone = meetingData.ldrZoneSnapshot || meetingData.ldrZone || (targetClass ? targetClass.ldrZone : 'none');
         const cleanVideoUrl = (meetingData.videoUrl || '').trim();
         const hasValidVideo = isValidYouTubeUrl(cleanVideoUrl);
+        const formattedTutorName = formatTutorDisplayName(currentUser.name, currentUser.gender);
         const meetingId = existingIndex >= 0 ? meetings[existingIndex].id : `mtg-${Date.now()}`;
         const newMeeting = {
             id: meetingId,
             classroomId: meetingData.classroomId,
             meetingNumber: meetingData.meetingNumber,
             tutorId: currentUser.id,
-            tutorName: currentUser.name,
+            tutorName: formattedTutorName,
             date: meetingData.date,
             lesson: meetingData.lesson,
             notes: meetingData.notes || '',
@@ -650,7 +699,6 @@ const AppProvider = ({ children })=>{
                 return copy;
             });
         } else {
-            // Masukkan ke posisi paling awal agar urut terbaru di UI lokal
             setMeetings((prev)=>[
                     newMeeting,
                     ...prev
@@ -678,6 +726,8 @@ const AppProvider = ({ children })=>{
         const determinedLdr = updatedData.ldrZoneSnapshot || updatedData.ldrZone;
         const cleanVideoUrl = (updatedData.videoUrl || '').trim();
         const hasValidVideo = isValidYouTubeUrl(cleanVideoUrl);
+        const assignedUser = updatedData.tutorId ? users.find((u)=>u.id === updatedData.tutorId) : undefined;
+        const formattedTutorName = assignedUser ? formatTutorDisplayName(assignedUser.name, assignedUser.gender) : updatedData.tutorName;
         setMeetings((prev)=>prev.map((m)=>{
                 if (m.id !== meetingId) return m;
                 return {
@@ -688,7 +738,7 @@ const AppProvider = ({ children })=>{
                     videoUrl: cleanVideoUrl,
                     hasVideoClaim: hasValidVideo,
                     tutorId: updatedData.tutorId || m.tutorId,
-                    tutorName: updatedData.tutorName || m.tutorName,
+                    tutorName: formattedTutorName || m.tutorName,
                     ldrZoneSnapshot: determinedLdr || m.ldrZoneSnapshot || 'none'
                 };
             }));
@@ -699,7 +749,7 @@ const AppProvider = ({ children })=>{
             video_url: cleanVideoUrl,
             has_video_claim: hasValidVideo,
             tutor_id: updatedData.tutorId,
-            tutor_name: updatedData.tutorName
+            tutor_name: formattedTutorName
         };
         if (determinedLdr) {
             supabaseUpdatePayload.ldr_zone_snapshot = determinedLdr;
@@ -789,11 +839,12 @@ const AppProvider = ({ children })=>{
     const addFreeTrial = async (trialData)=>{
         if (!currentUser) return;
         const cleanVideoUrl = (trialData.videoUrl || '').trim();
+        const formattedTutorName = formatTutorDisplayName(currentUser.name, currentUser.gender);
         const newTrial = {
             id: `ft-${Date.now()}`,
             studentName: trialData.studentName,
             tutorId: currentUser.id,
-            tutorName: currentUser.name,
+            tutorName: formattedTutorName,
             date: trialData.date,
             lesson: trialData.lesson,
             notes: trialData.notes || '',
@@ -824,9 +875,12 @@ const AppProvider = ({ children })=>{
     };
     const updateFreeTrial = async (trialId, updatedData)=>{
         const cleanVideoUrl = (updatedData.videoUrl || '').trim();
+        const assignedUser = updatedData.tutorId ? users.find((u)=>u.id === updatedData.tutorId) : undefined;
+        const formattedTutorName = assignedUser ? formatTutorDisplayName(assignedUser.name, assignedUser.gender) : updatedData.tutorName;
         setFreeTrials((prev)=>prev.map((ft)=>ft.id === trialId ? {
                     ...ft,
                     ...updatedData,
+                    tutorName: formattedTutorName || ft.tutorName,
                     videoUrl: cleanVideoUrl
                 } : ft));
         const payload = {
@@ -834,7 +888,7 @@ const AppProvider = ({ children })=>{
             lesson: updatedData.lesson,
             date: updatedData.date,
             tutor_id: updatedData.tutorId,
-            tutor_name: updatedData.tutorName,
+            tutor_name: formattedTutorName,
             notes: updatedData.notes || '',
             video_url: cleanVideoUrl
         };
@@ -966,6 +1020,7 @@ const AppProvider = ({ children })=>{
             addUser,
             updateUser,
             deleteUser,
+            getFormattedTutorName,
             activeTab,
             setActiveTab,
             selectedMonth,
@@ -1003,7 +1058,7 @@ const AppProvider = ({ children })=>{
         children: children
     }, void 0, false, {
         fileName: "[project]/src/context/AppContext.tsx",
-        lineNumber: 1143,
+        lineNumber: 1221,
         columnNumber: 5
     }, ("TURBOPACK compile-time value", void 0));
 };

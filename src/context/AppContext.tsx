@@ -11,6 +11,7 @@ import {
   FreeTrial,
   MonthlyAdjustment,
   EmploymentType,
+  Gender,
 } from '@/types';
 
 // ==========================================
@@ -36,6 +37,21 @@ async function verifyPassword(plainInput: string, storedPassword: string): Promi
   return inputHash === storedPassword;
 }
 
+// ==========================================
+// HELPER FORMAT NAMA TUTOR (AUTO MR. / MS.)
+// ==========================================
+export const formatTutorDisplayName = (name?: string, gender?: Gender): string => {
+  const cleanName = (name || '').trim();
+  if (!cleanName) return '';
+
+  // Bersihkan awalan Mr. / Ms. lama jika sudah pernah tertulis manual agar tidak ganda
+  const baseName = cleanName.replace(/^(mr\.|ms\.|mrs\.|miss)\s+/i, '').trim();
+
+  if (gender === 'male') return `Mr. ${baseName}`;
+  if (gender === 'female') return `Ms. ${baseName}`;
+  return cleanName;
+};
+
 // Validator tautan YouTube (opsional: jika string kosong, bernilai false tapi tidak memblokir simpan)
 export const isValidYouTubeUrl = (url?: string): boolean => {
   if (!url || !url.trim()) return false;
@@ -55,6 +71,7 @@ interface AppContextType {
   addUser: (userData: Omit<User, 'id'>) => Promise<void>;
   updateUser: (id: string, updatedData: Partial<User>) => Promise<void>;
   deleteUser: (id: string) => Promise<boolean>;
+  getFormattedTutorName: (tutorId?: string, fallbackName?: string) => string;
 
   // Navigasi & Tampilan Aktif
   activeTab: string;
@@ -205,6 +222,7 @@ const defaultUsers: User[] = [
     id: 'usr-admin',
     username: 'admin',
     name: 'Admin Gumi',
+    fullName: 'Administrator Gumi Schooling',
     role: 'admin',
     employmentType: 'contract',
     password: 'admin',
@@ -215,7 +233,9 @@ const defaultUsers: User[] = [
   {
     id: 'usr-dewi',
     username: 'dewi',
-    name: 'Dewi Ayu',
+    name: 'Dewi',
+    fullName: 'Ni Putu Dewi Ayu',
+    gender: 'female',
     role: 'tutor',
     employmentType: 'contract',
     password: 'tutor',
@@ -238,6 +258,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const currentYearMonth = new Date().toISOString().substring(0, 7);
   const [selectedMonth, setSelectedMonth] = useState<string>(currentYearMonth);
+
+  // Helper untuk mengambil nama tutor berawalan Mr. / Ms. berdasarkan tutorId
+  const getFormattedTutorName = useCallback(
+    (tutorId?: string, fallbackName?: string): string => {
+      if (tutorId) {
+        const found = users.find((u) => u.id === tutorId);
+        if (found) {
+          return formatTutorDisplayName(found.name, found.gender);
+        }
+      }
+      return fallbackName || '-';
+    },
+    [users]
+  );
 
   // Status Kunci Jurnal Global
   const [isJournalLocked, setIsJournalLocked] = useState<boolean>(() => {
@@ -323,6 +357,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             id: u.id,
             username: u.username,
             name: u.name,
+            fullName: u.full_name || '',
+            gender: (u.gender as Gender) || undefined,
             role: u.role,
             employmentType: (u.employment_type as EmploymentType) || 'contract',
             password: u.password,
@@ -555,9 +591,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const rawPass = userData.password || 'gumi123';
     const securedPassword = rawPass.startsWith(HASH_PREFIX) ? rawPass : await hashPassword(rawPass);
 
+    // Bersihkan nama panggilan dari awalan Mr./Ms. manual agar tidak dobel saat diformat
+    const cleanNickname = userData.name.trim().replace(/^(mr\.|ms\.|mrs\.|miss)\s+/i, '');
+
     const newUser: User = {
       ...userData,
       id: `usr-${Date.now()}`,
+      name: cleanNickname,
+      fullName: (userData.fullName || '').trim(),
+      gender: userData.gender,
       employmentType: userData.employmentType || 'contract',
       password: securedPassword,
       status: 'active',
@@ -569,6 +611,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         id: newUser.id,
         username: newUser.username,
         name: newUser.name,
+        full_name: newUser.fullName || null,
+        gender: newUser.gender || null,
         role: newUser.role,
         employment_type: newUser.employmentType,
         password: newUser.password,
@@ -586,6 +630,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const updateUser = async (id: string, updatedData: Partial<User>) => {
     const payload: Partial<User> = { ...updatedData };
 
+    if (payload.name !== undefined) {
+      payload.name = payload.name.trim().replace(/^(mr\.|ms\.|mrs\.|miss)\s+/i, '');
+    }
+
+    if (payload.fullName !== undefined) {
+      payload.fullName = payload.fullName.trim();
+    }
+
     if (payload.password && !payload.password.startsWith(HASH_PREFIX)) {
       payload.password = await hashPassword(payload.password);
     }
@@ -602,6 +654,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (payload.employmentType !== undefined) {
       supabasePayload.employment_type = payload.employmentType;
       delete supabasePayload.employmentType;
+    }
+    if (payload.fullName !== undefined) {
+      supabasePayload.full_name = payload.fullName || null;
+      delete supabasePayload.fullName;
+    }
+    if (payload.gender !== undefined) {
+      supabasePayload.gender = payload.gender || null;
     }
 
     await supabase.from('users').update(supabasePayload).eq('id', id);
@@ -739,6 +798,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const cleanVideoUrl = (meetingData.videoUrl || '').trim();
     const hasValidVideo = isValidYouTubeUrl(cleanVideoUrl);
+    const formattedTutorName = formatTutorDisplayName(currentUser.name, currentUser.gender);
 
     const meetingId = existingIndex >= 0 ? meetings[existingIndex].id : `mtg-${Date.now()}`;
     const newMeeting: Meeting = {
@@ -746,7 +806,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       classroomId: meetingData.classroomId,
       meetingNumber: meetingData.meetingNumber,
       tutorId: currentUser.id,
-      tutorName: currentUser.name,
+      tutorName: formattedTutorName,
       date: meetingData.date,
       lesson: meetingData.lesson,
       notes: meetingData.notes || '',
@@ -764,7 +824,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return copy;
       });
     } else {
-      // Masukkan ke posisi paling awal agar urut terbaru di UI lokal
       setMeetings((prev) => [newMeeting, ...prev]);
     }
 
@@ -808,6 +867,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const cleanVideoUrl = (updatedData.videoUrl || '').trim();
     const hasValidVideo = isValidYouTubeUrl(cleanVideoUrl);
 
+    const assignedUser = updatedData.tutorId ? users.find((u) => u.id === updatedData.tutorId) : undefined;
+    const formattedTutorName = assignedUser
+      ? formatTutorDisplayName(assignedUser.name, assignedUser.gender)
+      : updatedData.tutorName;
+
     setMeetings((prev) =>
       prev.map((m) => {
         if (m.id !== meetingId) return m;
@@ -819,7 +883,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           videoUrl: cleanVideoUrl,
           hasVideoClaim: hasValidVideo,
           tutorId: updatedData.tutorId || m.tutorId,
-          tutorName: updatedData.tutorName || m.tutorName,
+          tutorName: formattedTutorName || m.tutorName,
           ldrZoneSnapshot: determinedLdr || m.ldrZoneSnapshot || 'none',
         } as Meeting;
       })
@@ -832,7 +896,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       video_url: cleanVideoUrl,
       has_video_claim: hasValidVideo,
       tutor_id: updatedData.tutorId,
-      tutor_name: updatedData.tutorName,
+      tutor_name: formattedTutorName,
     };
 
     if (determinedLdr) {
@@ -955,12 +1019,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }) => {
     if (!currentUser) return;
     const cleanVideoUrl = (trialData.videoUrl || '').trim();
+    const formattedTutorName = formatTutorDisplayName(currentUser.name, currentUser.gender);
 
     const newTrial: FreeTrial = {
       id: `ft-${Date.now()}`,
       studentName: trialData.studentName,
       tutorId: currentUser.id,
-      tutorName: currentUser.name,
+      tutorName: formattedTutorName,
       date: trialData.date,
       lesson: trialData.lesson,
       notes: trialData.notes || '',
@@ -1002,9 +1067,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   ) => {
     const cleanVideoUrl = (updatedData.videoUrl || '').trim();
+    const assignedUser = updatedData.tutorId ? users.find((u) => u.id === updatedData.tutorId) : undefined;
+    const formattedTutorName = assignedUser
+      ? formatTutorDisplayName(assignedUser.name, assignedUser.gender)
+      : updatedData.tutorName;
 
     setFreeTrials((prev) =>
-      prev.map((ft) => (ft.id === trialId ? { ...ft, ...updatedData, videoUrl: cleanVideoUrl } : ft))
+      prev.map((ft) =>
+        ft.id === trialId
+          ? {
+              ...ft,
+              ...updatedData,
+              tutorName: formattedTutorName || ft.tutorName,
+              videoUrl: cleanVideoUrl,
+            }
+          : ft
+      )
     );
 
     const payload: any = {
@@ -1012,7 +1090,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       lesson: updatedData.lesson,
       date: updatedData.date,
       tutor_id: updatedData.tutorId,
-      tutor_name: updatedData.tutorName,
+      tutor_name: formattedTutorName,
       notes: updatedData.notes || '',
       video_url: cleanVideoUrl,
     };
@@ -1152,6 +1230,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addUser,
         updateUser,
         deleteUser,
+        getFormattedTutorName,
         activeTab,
         setActiveTab,
         selectedMonth,
