@@ -2,12 +2,12 @@
 
 import React, { useState } from 'react';
 import { useApp } from '@/context/AppContext';
+import { MonthYearPicker } from '@/components/MonthYearPicker';
 
 export default function BackupManager() {
   const {
     currentUser,
     selectedMonth,
-    setSelectedMonth,
     meetings,
     classrooms,
     users,
@@ -205,22 +205,8 @@ export default function BackupManager() {
             Unduh laporan berkala Excel/CSV atau buat salinan cadangan database lokal sistem.
           </p>
         </div>
-
         {/* Pemilihan Periode Bulan */}
-        <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl self-start md:self-auto">
-          <span className="text-xs font-medium text-slate-500">🗓️ Periode Ekspor:</span>
-          <select
-            value={selectedMonth}
-            onChange={(e) => setSelectedMonth(e.target.value)}
-            className="bg-transparent text-xs font-bold text-slate-800 outline-none cursor-pointer"
-          >
-            {monthOptions.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-        </div>
+        <MonthYearPicker showLabel />
       </div>
 
       {/* Notifikasi Sukses */}

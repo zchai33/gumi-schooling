@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useApp } from '@/context/AppContext';
+import { MonthYearPicker } from '@/components/MonthYearPicker';
 
 export const DashboardView: React.FC = () => {
   const {
@@ -13,7 +14,6 @@ export const DashboardView: React.FC = () => {
     rates,
     adjustments,
     selectedMonth,
-    setSelectedMonth,
     setActiveTab,
   } = useApp();
 
@@ -35,36 +35,41 @@ export const DashboardView: React.FC = () => {
     if (m.isLocked) return acc;
     const targetClass = classrooms.find((c) => c.id === m.classroomId);
     // Cari data tutor sesi ini untuk menentukan apakah tarif Kontrak atau Magang
-const tutorObj = users?.find((u) => u.id === m.tutorId);
-const activeRates = tutorObj?.employmentType === 'intern' ? rates?.intern : rates?.contract;
+    const tutorObj = users?.find((u) => u.id === m.tutorId);
+    const activeRates = tutorObj?.employmentType === 'intern' ? rates?.intern : rates?.contract;
 
-const baseFee = targetClass ? activeRates?.baseFees?.[targetClass.type] || 0 : 0;
-const ldrFee = (m.ldrZoneSnapshot && m.ldrZoneSnapshot !== 'none') 
-  ? ((activeRates?.ldrBonus as any)?.[m.ldrZoneSnapshot] || 0) 
-  : 0;
+    const baseFee = targetClass ? activeRates?.baseFees?.[targetClass.type] || 0 : 0;
+    const ldrFee =
+      m.ldrZoneSnapshot && m.ldrZoneSnapshot !== 'none'
+        ? (activeRates?.ldrBonus as any)?.[m.ldrZoneSnapshot] || 0
+        : 0;
 
-return acc + baseFee + ldrFee;
+    return acc + baseFee + ldrFee;
   }, 0);
 
   // 3. STATISTIK TUTOR PRIBADI (Berdasarkan Bulan Terpilih)
   const tutorMeetings = filteredMeetingsByMonth.filter((m) => m.tutorId === currentUser.id && !m.isLocked);
-    // Ambil struktur tarif sesuai status akun tutor yang sedang login
-const tutorActiveRates = currentUser?.employmentType === 'intern' ? rates?.intern : rates?.contract;
+  // Ambil struktur tarif sesuai status akun tutor yang sedang login
+  const tutorActiveRates = currentUser?.employmentType === 'intern' ? rates?.intern : rates?.contract;
 
-const tutorEarnings = tutorMeetings.reduce((acc, m) => {
-  const targetClass = classrooms.find((c) => c.id === m.classroomId);
-  const baseFee = targetClass ? tutorActiveRates?.baseFees?.[targetClass.type] || 0 : 0;
-  const ldrFee = (m.ldrZoneSnapshot && m.ldrZoneSnapshot !== 'none')
-    ? ((tutorActiveRates?.ldrBonus as any)?.[m.ldrZoneSnapshot] || 0)
-    : 0;
-  return acc + baseFee + ldrFee;
-}, 0);
+  const tutorEarnings = tutorMeetings.reduce((acc, m) => {
+    const targetClass = classrooms.find((c) => c.id === m.classroomId);
+    const baseFee = targetClass ? tutorActiveRates?.baseFees?.[targetClass.type] || 0 : 0;
+    const ldrFee =
+      m.ldrZoneSnapshot && m.ldrZoneSnapshot !== 'none'
+        ? (tutorActiveRates?.ldrBonus as any)?.[m.ldrZoneSnapshot] || 0
+        : 0;
+    return acc + baseFee + ldrFee;
+  }, 0);
 
   const tutorAdjustment = adjustments.find((a) => a.tutorId === currentUser.id && a.month === selectedMonth);
   const tutorVideoBonus = (tutorAdjustment?.videoCount || 0) * rates.standardBonus.videoPerItem;
   const tutorReportBonus = (tutorAdjustment?.reportCount || 0) * rates.standardBonus.reportPerStudent;
   const tutorEstTotal =
-    tutorEarnings + tutorVideoBonus + tutorReportBonus - (tutorAdjustment?.applySukaDuka ? rates.standardDeductions.sukaDuka : 0);
+    tutorEarnings +
+    tutorVideoBonus +
+    tutorReportBonus -
+    (tutorAdjustment?.applySukaDuka ? rates.standardDeductions.sukaDuka : 0);
 
   // 4. PELACAK KUOTA & SISA PERTEMUAN BULANAN
   const classProgressList = classrooms.map((cls) => {
@@ -88,23 +93,6 @@ const tutorEarnings = tutorMeetings.reduce((acc, m) => {
     if (carryOverFilter === 'completed') return item.remainingCount === 0;
     return true;
   });
-
-  // Opsi Pilihan Periode Bulan
-  const currentYear = new Date().getFullYear();
-  const monthOptions = [
-    { value: `${currentYear}-01`, label: `Januari ${currentYear}` },
-    { value: `${currentYear}-02`, label: `Februari ${currentYear}` },
-    { value: `${currentYear}-03`, label: `Maret ${currentYear}` },
-    { value: `${currentYear}-04`, label: `April ${currentYear}` },
-    { value: `${currentYear}-05`, label: `Mei ${currentYear}` },
-    { value: `${currentYear}-06`, label: `Juni ${currentYear}` },
-    { value: `${currentYear}-07`, label: `Juli ${currentYear}` },
-    { value: `${currentYear}-08`, label: `Agustus ${currentYear}` },
-    { value: `${currentYear}-09`, label: `September ${currentYear}` },
-    { value: `${currentYear}-10`, label: `Oktober ${currentYear}` },
-    { value: `${currentYear}-11`, label: `November ${currentYear}` },
-    { value: `${currentYear}-12`, label: `Desember ${currentYear}` },
-  ];
 
   return (
     <div className="space-y-6">
@@ -180,21 +168,8 @@ const tutorEarnings = tutorMeetings.reduce((acc, m) => {
 
               {/* BILAH KONTROL RATA KANAN SEJAJAR */}
               <div className="flex flex-wrap items-center justify-start md:justify-end gap-2.5">
-                {/* 1. Dropdown Periode Bulan */}
-                <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl shrink-0">
-                  <span className="text-xs text-slate-500">🗓️</span>
-                  <select
-                    value={selectedMonth}
-                    onChange={(e) => setSelectedMonth(e.target.value)}
-                    className="bg-transparent text-xs font-bold text-slate-700 outline-none cursor-pointer"
-                  >
-                    {monthOptions.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                {/* 1. Custom MonthYearPicker (Lintas Tahun) */}
+                <MonthYearPicker showLabel />
 
                 {/* 2. Tombol Filter Status */}
                 <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-medium shrink-0">
@@ -368,20 +343,7 @@ const tutorEarnings = tutorMeetings.reduce((acc, m) => {
                 </p>
               </div>
 
-              <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl self-start sm:self-auto">
-                <span className="text-xs font-medium text-slate-500">🗓️ Periode:</span>
-                <select
-                  value={selectedMonth}
-                  onChange={(e) => setSelectedMonth(e.target.value)}
-                  className="bg-transparent text-xs font-bold text-slate-800 outline-none cursor-pointer"
-                >
-                  {monthOptions.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <MonthYearPicker showLabel />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

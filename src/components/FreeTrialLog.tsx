@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import { useApp, isValidYouTubeUrl } from '@/context/AppContext';
 import { FreeTrial, User } from '@/types';
+import { MonthYearPicker } from '@/components/MonthYearPicker';
 
 export default function FreeTrialLog() {
   const {
@@ -10,7 +11,6 @@ export default function FreeTrialLog() {
     users,
     freeTrials,
     selectedMonth,
-    setSelectedMonth,
     addFreeTrial,
     updateFreeTrial,
     deleteFreeTrial,
@@ -180,15 +180,7 @@ export default function FreeTrialLog() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2 bg-slate-50 p-1.5 rounded-xl border border-slate-200">
-            <span className="text-xs font-semibold text-slate-600 pl-1">Bulan:</span>
-            <input
-              type="month"
-              value={selectedMonth}
-              onChange={(e) => setSelectedMonth(e.target.value)}
-              className="px-2.5 py-1 text-xs border rounded-lg bg-white font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-amber-500"
-            />
-          </div>
+          <MonthYearPicker showLabel />
 
           <div className="flex items-center gap-2 bg-slate-50 p-1.5 rounded-xl border border-slate-200">
             <span className="text-xs font-semibold text-slate-600 pl-1">Tanggal:</span>

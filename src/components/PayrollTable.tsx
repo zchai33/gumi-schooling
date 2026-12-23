@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import { useApp } from '@/context/AppContext';
 import { MonthlyAdjustment, FeeStructure } from '@/types';
+import { MonthYearPicker } from '@/components/MonthYearPicker';
 
 export default function PayrollTable() {
   const {
@@ -14,7 +15,6 @@ export default function PayrollTable() {
     adjustments,
     rates,
     selectedMonth,
-    setSelectedMonth,
     getAdjustmentForTutor,
     saveAdjustment,
     setActiveTab,
@@ -142,15 +142,7 @@ export default function PayrollTable() {
         </div>
 
         {/* Filter Bulan Aktif */}
-        <div className="flex items-center gap-2.5 bg-slate-50 p-2 rounded-xl border border-slate-200 self-start md:self-auto">
-          <span className="text-xs font-semibold text-slate-600 pl-1">Periode Bulan:</span>
-          <input
-            type="month"
-            value={selectedMonth}
-            onChange={(e) => setSelectedMonth(e.target.value)}
-            className="px-3 py-1.5 text-xs border rounded-lg bg-white font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-amber-500"
-          />
-        </div>
+        <MonthYearPicker showLabel />
       </div>
 
       {/* Banner Ringkasan Total Pengeluaran */}

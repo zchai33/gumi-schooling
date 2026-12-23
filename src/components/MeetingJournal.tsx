@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import { useApp, isValidYouTubeUrl } from '@/context/AppContext';
 import { Classroom, Meeting, User } from '@/types';
+import { MonthYearPicker } from '@/components/MonthYearPicker';
 
 export default function MeetingJournal() {
   const {
@@ -16,7 +17,6 @@ export default function MeetingJournal() {
     toggleLockMeeting,
     lockEmptySlot,
     selectedMonth,
-    setSelectedMonth,
     isJournalLocked,
     toggleJournalLock,
     toggleLockMonth,
@@ -263,15 +263,7 @@ export default function MeetingJournal() {
           )}
 
           {/* Pemilih Periode Bulan Jurnal */}
-          <div className="flex items-center gap-2 bg-slate-50 p-1.5 rounded-xl border border-slate-200">
-            <span className="text-xs font-semibold text-slate-600 pl-1">Periode:</span>
-            <input
-              type="month"
-              value={selectedMonth}
-              onChange={(e) => setSelectedMonth(e.target.value)}
-              className="px-3 py-1.5 text-xs border rounded-lg bg-white font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-amber-500"
-            />
-          </div>
+          <MonthYearPicker showLabel />
         </div>
       </div>
 
